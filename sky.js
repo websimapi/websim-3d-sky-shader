@@ -80,57 +80,62 @@ class SkyShader {
         }
 
         vec3 getSkyColor(float t) {
-          // Day colors
+          // Enhanced colors for smoother transitions
           vec3 dayTop = vec3(0.4, 0.6, 1.0);
           vec3 dayBottom = vec3(0.8, 0.9, 1.0);
           
-          // Sunset colors
+          vec3 sunriseTop = vec3(0.3, 0.4, 0.8);
+          vec3 sunriseBottom = vec3(0.9, 0.6, 0.4);
+          
           vec3 sunsetTop = vec3(0.2, 0.3, 0.5);
           vec3 sunsetBottom = vec3(0.8, 0.4, 0.2);
           
-          // Night colors
           vec3 nightTop = vec3(0.05, 0.05, 0.1);
           vec3 nightBottom = vec3(0.1, 0.1, 0.2);
           
           vec3 topColor, bottomColor;
           
-          if(t < 6.0) { // Night to sunrise
-            float f = t / 6.0;
-            topColor = mix(nightTop, dayTop, f);
-            bottomColor = mix(nightBottom, dayBottom, f);
-          } else if(t < 18.0) { // Day
-            float f = (t - 6.0) / 12.0;
-            if(f < 0.5) {
-              topColor = dayTop;
-              bottomColor = dayBottom;
-            } else {
-              float sunset = (f - 0.5) * 2.0;
-              topColor = mix(dayTop, sunsetTop, sunset);
-              bottomColor = mix(dayBottom, sunsetBottom, sunset);
-            }
-          } else { // Sunset to night
-            float f = (t - 18.0) / 6.0;
+          // Smoother transitions with overlapping phases
+          if(t < 7.0) { // Night to sunrise
+            float f = smoothstep(0.0, 7.0, t);
+            topColor = mix(nightTop, sunriseTop, f);
+            bottomColor = mix(nightBottom, sunriseBottom, f);
+          } else if(t < 9.0) { // Sunrise to day
+            float f = smoothstep(7.0, 9.0, t);
+            topColor = mix(sunriseTop, dayTop, f);
+            bottomColor = mix(sunriseBottom, dayBottom, f);
+          } else if(t < 16.0) { // Full day
+            topColor = dayTop;
+            bottomColor = dayBottom;
+          } else if(t < 18.0) { // Day to sunset
+            float f = smoothstep(16.0, 18.0, t);
+            topColor = mix(dayTop, sunsetTop, f);
+            bottomColor = mix(dayBottom, sunsetBottom, f);
+          } else if(t < 20.0) { // Sunset to night
+            float f = smoothstep(18.0, 20.0, t);
             topColor = mix(sunsetTop, nightTop, f);
             bottomColor = mix(sunsetBottom, nightBottom, f);
+          } else { // Full night
+            topColor = nightTop;
+            bottomColor = nightBottom;
           }
           
-          return mix(bottomColor, topColor, vUv.y);
+          return mix(bottomColor, topColor, smoothstep(0.0, 1.0, vUv.y));
         }
 
         void main() {
           vec2 uv = vUv;
           vec3 skyColor = getSkyColor(time);
           
-          // Cloud generation
-          float cloudNoise = fbm(uv * 5.0 + time * 0.1);
-          cloudNoise = smoothstep(0.5 - cloudCoverage * 0.5, 1.0, cloudNoise);
+          // Smoother cloud transitions
+          float cloudNoise = fbm(uv * 5.0 + time * 0.05);
+          float cloudMask = smoothstep(0.4 - cloudCoverage * 0.4, 0.6, cloudNoise);
           
           vec3 cloudColor = vec3(1.0);
-          if(time < 6.0 || time > 18.0) {
-            cloudColor = vec3(0.2); // Dark clouds at night
-          }
+          float dayNight = smoothstep(18.0, 20.0, time) - smoothstep(4.0, 6.0, time);
+          cloudColor = mix(vec3(1.0), vec3(0.2), dayNight);
           
-          vec3 finalColor = mix(skyColor, cloudColor, cloudNoise * 0.5);
+          vec3 finalColor = mix(skyColor, cloudColor, cloudMask * 0.5);
           
           gl_FragColor = vec4(finalColor, 1.0);
         }
@@ -185,7 +190,7 @@ class SkyShader {
       const deltaTime = (currentTime - this.lastTime) / 1000; 
       this.lastTime = currentTime;
 
-      this.currentTime += (deltaTime * 24) / 8; 
+      this.currentTime += (deltaTime * 24) / 24; 
       if (this.currentTime >= 24) {
         this.currentTime -= 24;
       }
