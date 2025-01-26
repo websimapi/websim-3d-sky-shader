@@ -30,3 +30,13 @@ input[type="range"] {
   width: 200px;
   margin: 0 10px;
 }
+
+.toggle-container {
+  display: flex;
+  align-items: center;
+  margin-top: 10px;
+}
+
+.toggle-container input[type="checkbox"] {
+  margin-right: 10px;
+}

@@ -9,6 +9,10 @@ class SkyShader {
       antialias: true
     });
     
+    this.isAutomatic = true; 
+    this.lastTime = performance.now();
+    this.currentTime = 12.0;
+    
     this.init();
     this.createSky();
     this.setupControls();
@@ -142,22 +146,53 @@ class SkyShader {
     const timeSlider = document.getElementById('timeSlider');
     const timeValue = document.getElementById('timeValue');
     const cloudSlider = document.getElementById('cloudSlider');
+    const autoToggle = document.getElementById('autoToggle');
 
     timeSlider.addEventListener('input', (e) => {
-      const time = parseFloat(e.target.value);
-      this.skyMaterial.uniforms.time.value = time;
-      const hours = Math.floor(time);
-      const minutes = Math.floor((time - hours) * 60);
-      timeValue.textContent = `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}`;
+      this.isAutomatic = false;
+      autoToggle.checked = false;
+      this.currentTime = parseFloat(e.target.value);
+      this.updateTime(this.currentTime);
     });
 
     cloudSlider.addEventListener('input', (e) => {
       this.skyMaterial.uniforms.cloudCoverage.value = parseFloat(e.target.value);
     });
+
+    autoToggle.addEventListener('change', (e) => {
+      this.isAutomatic = e.target.checked;
+      if (this.isAutomatic) {
+        this.lastTime = performance.now();
+      }
+    });
+  }
+
+  updateTime(time) {
+    this.skyMaterial.uniforms.time.value = time;
+    const hours = Math.floor(time);
+    const minutes = Math.floor((time - hours) * 60);
+    const timeValue = document.getElementById('timeValue');
+    const timeSlider = document.getElementById('timeSlider');
+    timeValue.textContent = `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}`;
+    timeSlider.value = time;
   }
 
   animate() {
     requestAnimationFrame(this.animate.bind(this));
+
+    if (this.isAutomatic) {
+      const currentTime = performance.now();
+      const deltaTime = (currentTime - this.lastTime) / 1000; 
+      this.lastTime = currentTime;
+
+      this.currentTime += (deltaTime * 24) / 8; 
+      if (this.currentTime >= 24) {
+        this.currentTime -= 24;
+      }
+
+      this.updateTime(this.currentTime);
+    }
+
     this.renderer.render(this.scene, this.camera);
   }
 }
